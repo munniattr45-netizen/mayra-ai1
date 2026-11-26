@@ -14,8 +14,23 @@ jobs:
       - name: Extract zip inside GitHub runner
         run: |
           mkdir -p build_src
-          unzip -q mayra-ai.zip -d build_src
-          PROJ_DIR=$(find build_src -maxdepth 3 -name "gradlew" -o -name "build.gradle" | head -n 1 | xargs dirname)
+          ZIP_FILE=$(find . -maxdepth 2 -iname "*.zip" | head -n 1)
+          echo "Found zip: $ZIP_FILE"
+          unzip -q "$ZIP_FILE" -d build_src
+
+          echo "Extracted structure:"
+          find build_src -maxdepth 4
+
+          FOUND=$(find build_src -type f \( -name "gradlew" -o -name "build.gradle" -o -name "build.gradle.kts" \) | head -n 1)
+          if [ -z "$FOUND" ]; then
+            echo "ERROR: No gradlew or build.gradle found inside zip!"
+            exit 1
+          fi
+
+          PROJ_DIR=$(dirname "$FOUND")
+          if [ "$(basename "$PROJ_DIR")" = "app" ]; then
+            PROJ_DIR=$(dirname "$PROJ_DIR")
+          fi
           echo "PROJ_DIR=$PROJ_DIR" >> $GITHUB_ENV
 
       - uses: actions/setup-java@v4
@@ -28,9 +43,9 @@ jobs:
           cd "$PROJ_DIR"
           if [ -f "./gradlew" ]; then
             chmod +x gradlew
-            ./gradlew assembleDebug
+            ./gradlew assembleDebug --stacktrace
           else
-            gradle assembleDebug
+            gradle assembleDebug --stacktrace
           fi
 
       - name: Upload APK
