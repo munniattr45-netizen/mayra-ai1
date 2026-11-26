@@ -1,0 +1,40 @@
+name: Build APK from Zip
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Extract zip inside GitHub runner
+        run: |
+          mkdir -p build_src
+          unzip -q mayra-ai.zip -d build_src
+          PROJ_DIR=$(find build_src -maxdepth 3 -name "gradlew" -o -name "build.gradle" | head -n 1 | xargs dirname)
+          echo "PROJ_DIR=$PROJ_DIR" >> $GITHUB_ENV
+
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Build APK
+        run: |
+          cd "$PROJ_DIR"
+          if [ -f "./gradlew" ]; then
+            chmod +x gradlew
+            ./gradlew assembleDebug
+          else
+            gradle assembleDebug
+          fi
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: MAYRA-AI-APK
+          path: "**/build/outputs/apk/debug/*.apk"
